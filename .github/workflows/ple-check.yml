@@ -20,15 +20,26 @@ jobs:
       - name: Clone kit resmi PLE (di CI, bukan lokal)
         run: git clone --depth 1 https://github.com/google-research/ple /tmp/ple
 
+      # google-cloud models run locally through your own model proxy;
+      # CI has no real proxy/key, so use inert placeholders to let the
+      # structural checks proceed. No model call is scored here.
       - name: Kit check resmi
         working-directory: /tmp/ple
+        env:
+          MODEL_PROXY_URL: http://127.0.0.1:9
+          MODEL_PROXY_KEY: ci-placeholder-not-a-real-key
         run: uv run python -m kit check "$GITHUB_WORKSPACE"
 
       - name: Kit artifacts resmi
+        if: always()
         working-directory: /tmp/ple
+        env:
+          MODEL_PROXY_URL: http://127.0.0.1:9
+          MODEL_PROXY_KEY: ci-placeholder-not-a-real-key
         run: uv run python -m kit artifacts "$GITHUB_WORKSPACE"
 
       - name: Smoke test serve (bind PORT < 120 detik)
+        if: always()
         run: |
           uv venv --python 3.12 /tmp/venv
           uv pip install --python /tmp/venv/bin/python -r requirements.txt
