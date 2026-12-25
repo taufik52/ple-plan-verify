@@ -1,0 +1,42 @@
+name: ple-check
+# Jalur kit check resmi yang realistis: Docker tersedia di runner
+# GitHub Actions, tidak di VM lokal. File lokal saja — belum di-push.
+# Aktif setelah repo harness di-push atas acc Cipoz.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  kit-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Clone kit resmi PLE (di CI, bukan lokal)
+        run: git clone --depth 1 https://github.com/google-research/ple /tmp/ple
+
+      - name: Kit check resmi
+        working-directory: /tmp/ple
+        run: uv run python -m kit check "$GITHUB_WORKSPACE"
+
+      - name: Kit artifacts resmi
+        working-directory: /tmp/ple
+        run: uv run python -m kit artifacts "$GITHUB_WORKSPACE"
+
+      - name: Smoke test serve (bind PORT < 120 detik)
+        run: |
+          uv venv --python 3.12 /tmp/venv
+          uv pip install --python /tmp/venv/bin/python -r requirements.txt
+          PORT=8765 /tmp/venv/bin/python serve.py &
+          for i in $(seq 1 60); do
+            if python3 -c "import socket; socket.create_connection(('127.0.0.1', 8765), 2)"; then
+              echo "serve bind OK"; exit 0
+            fi
+            sleep 2
+          done
+          echo "serve tidak bind dalam 120 detik"; exit 1
